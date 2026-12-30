@@ -1,0 +1,13 @@
+[project]
+name = "privatevault"
+version = "0.1.0"
+description = "Zero-knowledge encrypted cloud file storage foundation"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi==0.115.12",
+  "uvicorn[standard]==0.34.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
