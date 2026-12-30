@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.coverage
+.env
+.env.*
+!.env.example
+.vercel/
+dist/
+build/
+.DS_Store
