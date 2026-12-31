@@ -4,7 +4,7 @@ const enc = new TextEncoder();
 const dec = new TextDecoder();
 const ITERATIONS = 600000;
 const VERSION = 1;
-const b64 = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+const b64 = (bytes) => { const data = new Uint8Array(bytes); let binary = ""; for (let i=0; i<data.length; i+=0x8000) binary += String.fromCharCode(...data.subarray(i, i+0x8000)); return btoa(binary); };
 const un64 = (value) => Uint8Array.from(atob(value), c => c.charCodeAt(0));
 const random = (n=32) => crypto.getRandomValues(new Uint8Array(n));
 const uuid = () => crypto.randomUUID();
@@ -40,7 +40,7 @@ async function unlockVault(archive, password) {
   raw.fill(0);
   state.archive = archive; state.vaultKey = key; state.unlocked = true;
 }
-async function addFile(file) {
+async function addFile(file) {\n  if (file.size > 50 * 1024 * 1024) throw new Error("Files are limited to 50 MB in this preview.");
   const fileKeyRaw = random(32);
   const fileKey = await crypto.subtle.importKey("raw", fileKeyRaw, "AES-GCM", true, ["encrypt","decrypt"]);
   const id = uuid();
@@ -68,7 +68,7 @@ async function listFiles() {
     } catch { notify("Archive integrity check failed. Stop using this archive."); throw new Error("Invalid encrypted entry"); }
   }
 }
-function notify(message){$("#message").textContent=message;}
+function notify(message){const node=state.unlocked?$("#vault-message"):$("#setup-message");if(node)node.textContent=message;}
 function renderUnlocked(){ $("#setup").hidden=true; $("#vault").hidden=false; $("#vault-state").textContent=state.archive.entries.length+" encrypted item(s)"; listFiles(); }
 function reset(){state.vaultKey=null;state.archive=null;state.unlocked=false;$("#vault").hidden=true;$("#setup").hidden=false;$("#password").value="";$("#confirm").value="";$("#message").textContent="";$("#file-input").value="";}
 function downloadArchive(){const blob=new Blob([JSON.stringify(state.archive)],{type:"application/vnd.privatevault+json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="privatevault-backup.pvault";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);notify("Encrypted archive exported. Keep your password safe; it cannot be reset by the service.");}
@@ -79,4 +79,4 @@ $("#add").addEventListener("click",()=>$("#file-input").click());
 $("#file-input").addEventListener("change",async(e)=>{const files=[...e.target.files];try{for(const file of files)await addFile(file);await listFiles();notify("Files encrypted in this browser. Export the archive to save a backup.");}catch{notify("Encryption failed; no upload was attempted.");}finally{e.target.value="";}});
 $("#export").addEventListener("click",downloadArchive);
 $("#lock").addEventListener("click",()=>{reset();notify("Vault locked. Keep your exported encrypted backup.");});
-window.addEventListener("pagehide",()=>{state.vaultKey=null;state.archive=null;});
+window.addEventListener("pagehide",()=>{state.vaultKey=null;state.archive=null;state.unlocked=false;});
