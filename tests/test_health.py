@@ -13,8 +13,18 @@ def test_security_headers_are_present():
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["x-frame-options"] == "DENY"
     assert "default-src 'self'" in response.headers["content-security-policy"]
+    assert response.headers["cache-control"] == "no-store"
 
-def test_home_page_warns_not_ready():
+def test_home_page_serves_local_vault_interface():
     response = client.get("/")
     assert response.status_code == 200
-    assert "Not ready for sensitive files" in response.text
+    assert "Create new vault" in response.text
+    assert "Local-only preview" in response.text
+
+def test_static_assets_are_served():
+    assert client.get("/app.js").status_code == 200
+    assert client.get("/styles.css").status_code == 200
+
+def test_no_upload_api_is_exposed():
+    response = client.post("/api/upload")
+    assert response.status_code == 404
