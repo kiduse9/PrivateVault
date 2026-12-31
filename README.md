@@ -1,47 +1,44 @@
 # PrivateVault
 
-PrivateVault is a zero-knowledge cloud file-storage project. The intended security boundary is strict: files, filenames, and user metadata are encrypted in the user's browser before any network request. The server stores and serves ciphertext only.
+PrivateVault is a zero-knowledge cloud-storage project. This release adds a **browser-only local encryption preview**. It does not upload files or provide cloud sync.
 
-> **Status: foundation only — not safe for sensitive uploads.** Client-side encryption, authentication, persistence, and file storage are not implemented yet. Do not upload real or confidential files.
+## Current preview
 
-## Architecture
+- Creates a random 256-bit vault key in the browser.
+- Derives a wrapping key from the passphrase with PBKDF2-HMAC-SHA-256 (600,000 iterations).
+- Generates a fresh random AES-256-GCM key for each file.
+- Encrypts file contents and sensitive filename/type metadata in the browser.
+- Wraps each per-file key with the vault key.
+- Exports and imports a portable `.pvault` encrypted JSON archive.
+- No plaintext file, passphrase, or unwrapped key is sent to the server.
 
-- **Browser:** future home of key derivation, encryption/decryption, encrypted metadata, and plaintext previews.
-- **Vercel / FastAPI:** API transport, authorization, quotas, and operational controls. It must never receive plaintext files, vault passwords, or unwrapped encryption keys.
-- **Supabase:** planned identity, encrypted metadata records, and ciphertext object storage. A dedicated schema and restrictive RLS policies must be introduced before use.
-- **Recovery:** user-held recovery material only. If all decryption material is lost, the service cannot restore access.
+**Important:** This is a local prototype, not a production cloud vault. It has no authentication, server-side persistence, cloud uploads, account sync, multi-device support, or independent security review. The production design should use Argon2id with a reviewed implementation, a versioned cryptographic envelope, recovery protocol, and extensive test vectors. PBKDF2 is used here because Web Crypto supports it natively; it is not the final KDF decision.
 
-## Security invariants
-
-1. No server-side master key and no server-side decryption.
-2. Encrypt file contents and sensitive metadata in the browser.
-3. Use audited cryptographic libraries and authenticated encryption; do not invent cryptographic primitives.
-4. Never log passwords, plaintext, keys, recovery material, or decrypted filenames.
-5. Every user-owned record and object must be isolated by authenticated identity and database/storage policy.
-6. Production uploads stay disabled until the cryptographic design, auth, RLS, storage rules, and tests have been independently reviewed.
-
-## Development
-
-Python 3.12+:
+## Run locally
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-pytest
 uvicorn api.index:app --reload
+pytest
 ```
 
-The current API only exposes a health check. The web page is a non-functional project status screen.
+Open http://127.0.0.1:8000. Use a strong unique passphrase. Export the encrypted archive after adding files. If you lose the passphrase, the archive cannot be recovered. Keep multiple backups in secure locations.
 
-## Planned milestones
+## Security boundary
 
-- [x] Establish repository, API skeleton, documentation, and CI checks.
-- [ ] Threat-model review and cryptographic protocol specification.
-- [ ] Browser key hierarchy, password-based wrapping, recovery flow, and crypto test vectors.
-- [ ] Authentication, session lifecycle, and abuse controls.
-- [ ] Isolated Supabase schema, RLS, and private object storage policies.
-- [ ] Encrypted upload/download with integrity and size limits.
-- [ ] Security review, penetration testing, and production readiness gate.
+The server only serves static application assets and a health endpoint. Encryption/decryption occurs in the browser using Web Crypto. This does not protect against a compromised device, malicious browser extension, or malicious frontend code delivered by the hosting platform. Metadata such as archive size and usage patterns can still leak if/when cloud storage is added.
 
-See [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) and [SECURITY.md](SECURITY.md).
+## Roadmap
+
+- [x] Browser-local encryption prototype and encrypted archive import/export
+- [ ] Argon2id KDF integration and protocol test vectors
+- [ ] Independent cryptographic design review
+- [ ] Authentication and secure session/device lifecycle
+- [ ] Dedicated Supabase schema, RLS, and private ciphertext storage
+- [ ] Encrypted cloud sync and robust chunked upload/download
+- [ ] Recovery protocol, deletion semantics, backups, and audit review
+- [ ] Production penetration test and release gate
+
+Do not store irreplaceable or highly sensitive information in this prototype.
